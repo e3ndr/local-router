@@ -11,6 +11,7 @@ import java.net.http.HttpRequest.Builder;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandler;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.Function;
@@ -25,6 +26,7 @@ import xyz.e3ndr.localrouter.util.RsonBodyHandler;
 abstract class _OAICompatibleInferenceProvider implements InferenceProvider {
     private final HttpClient client = HttpClient.newBuilder()
         .version(Version.HTTP_1_1)
+        .connectTimeout(Duration.ofSeconds(10))
         .build();
 
     private final String id;
@@ -80,6 +82,7 @@ abstract class _OAICompatibleInferenceProvider implements InferenceProvider {
 
     protected <T> HttpResponse<T> sendRequest(String path, Function<HttpRequest.Builder, HttpRequest.Builder> modify, BodyHandler<T> responseBodyHandler) throws IOException, InterruptedException {
         HttpRequest.Builder request = HttpRequest.newBuilder()
+            .timeout(Duration.ofSeconds(180))
             .uri(URI.create(this.baseUrl() + path));
 
         if (this.apiKey != null && !this.apiKey.isEmpty()) {

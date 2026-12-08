@@ -120,10 +120,9 @@ public class MeteringInputStream extends FilterInputStream {
 
     private void feed(byte[] buffer, int off, int len) {
         for (int i = off; i < off + len; i++) {
+            this.pendingLine.write(buffer[i]);
             if (buffer[i] == '\n') {
                 this.processLine();
-            } else {
-                this.pendingLine.write(buffer[i]);
             }
         }
     }

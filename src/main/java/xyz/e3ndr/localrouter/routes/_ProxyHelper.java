@@ -68,14 +68,16 @@ public class _ProxyHelper {
             // Telemetry starts here: the time spent waiting in the pool's queue
             // is tracked separately (queueWaitMs) and doesn't count towards the
             // request time.
-            cleanup.metrics = new RequestMetrics(
-                imp.provider().id(),
-                imp.modelId(),
-                data.attachment(),
-                queuedAt,
-                System.currentTimeMillis(),
-                body.toString().getBytes(StandardCharsets.UTF_8).length
-            );
+            try {
+                cleanup.metrics = new RequestMetrics(
+                    imp.provider().id(),
+                    imp.modelId(),
+                    data.attachment(),
+                    queuedAt,
+                    System.currentTimeMillis(),
+                    session.body().string().getBytes(StandardCharsets.UTF_8).length
+                );
+            } catch (IOException ignored) {} // impossible, already buffered the body above
 
             java.net.http.HttpResponse<InputStream> result;
             try {

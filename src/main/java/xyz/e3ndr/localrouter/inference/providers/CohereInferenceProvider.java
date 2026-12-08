@@ -7,6 +7,7 @@ public class CohereInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public CohereInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

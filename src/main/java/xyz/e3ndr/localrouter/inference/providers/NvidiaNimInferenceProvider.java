@@ -7,6 +7,7 @@ public class NvidiaNimInferenceProvider extends _OAICompatibleInferenceProvider 
 
     public NvidiaNimInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

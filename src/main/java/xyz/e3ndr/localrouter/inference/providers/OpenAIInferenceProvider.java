@@ -7,6 +7,7 @@ public class OpenAIInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public OpenAIInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

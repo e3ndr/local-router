@@ -7,6 +7,7 @@ public class TogetherAIInferenceProvider extends _OAICompatibleInferenceProvider
 
     public TogetherAIInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

@@ -7,6 +7,7 @@ public class GoogleGeminiInferenceProvider extends _OAICompatibleInferenceProvid
 
     public GoogleGeminiInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

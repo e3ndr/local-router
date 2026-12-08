@@ -7,6 +7,7 @@ public class MoonshotInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public MoonshotInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

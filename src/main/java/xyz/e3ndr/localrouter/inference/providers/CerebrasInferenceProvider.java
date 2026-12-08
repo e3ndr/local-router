@@ -7,6 +7,7 @@ public class CerebrasInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public CerebrasInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

@@ -7,6 +7,7 @@ public class DeepInfraInferenceProvider extends _OAICompatibleInferenceProvider 
 
     public DeepInfraInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

@@ -23,6 +23,7 @@ public class OllamaInferenceProvider extends _OAICompatibleInferenceProvider {
         this.resourcePool = config.getString("resourcePool");
         this.concurrency = config.containsKey("concurrency") ? config.getNumber("concurrency").intValue() : 1;
         this.concurrencyMatchesModel = config.containsKey("concurrencyMatchesModel") && config.getBoolean("concurrencyMatchesModel");
+        this.init();
     }
 
     @Override
@@ -65,18 +66,14 @@ public class OllamaInferenceProvider extends _OAICompatibleInferenceProvider {
     }
 
     @Override
-    public boolean healthCheck() {
-        try {
-            int statusCode = this.sendRequest(
-                "/",
-                Function.identity(),
-                BodyHandlers.discarding()
-            ).statusCode();
+    protected boolean checkHealth() throws InterruptedException, IOException {
+        int statusCode = this.sendRequest(
+            "/",
+            Function.identity(),
+            BodyHandlers.discarding()
+        ).statusCode();
 
-            return statusCode >= 200 && statusCode < 300;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return statusCode >= 200 && statusCode < 300;
     }
 
     private List<String> listRunningModels() throws IOException, InterruptedException {

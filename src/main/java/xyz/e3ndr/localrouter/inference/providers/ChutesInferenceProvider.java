@@ -7,6 +7,7 @@ public class ChutesInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public ChutesInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

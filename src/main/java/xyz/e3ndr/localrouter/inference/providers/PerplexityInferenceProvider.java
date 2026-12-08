@@ -7,6 +7,7 @@ public class PerplexityInferenceProvider extends _OAICompatibleInferenceProvider
 
     public PerplexityInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

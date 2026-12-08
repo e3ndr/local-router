@@ -23,6 +23,7 @@ public class vLLMOmniInferenceProvider extends _OAICompatibleInferenceProvider {
         this.resourcePool = config.getString("resourcePool");
         this.concurrency = config.containsKey("concurrency") ? config.getNumber("concurrency").intValue() : 1;
         this.concurrencyMatchesModel = config.containsKey("concurrencyMatchesModel") && config.getBoolean("concurrencyMatchesModel");
+        this.init();
     }
 
     @Override
@@ -65,18 +66,14 @@ public class vLLMOmniInferenceProvider extends _OAICompatibleInferenceProvider {
     }
 
     @Override
-    public boolean healthCheck() {
-        try {
-            int statusCode = this.sendRequest(
-                "/health",
-                Function.identity(),
-                BodyHandlers.discarding()
-            ).statusCode();
+    protected boolean checkHealth() throws InterruptedException, IOException {
+        int statusCode = this.sendRequest(
+            "/health",
+            Function.identity(),
+            BodyHandlers.discarding()
+        ).statusCode();
 
-            return statusCode >= 200 && statusCode < 300;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return statusCode >= 200 && statusCode < 300;
     }
 
     private boolean isSleeping() throws IOException, InterruptedException {

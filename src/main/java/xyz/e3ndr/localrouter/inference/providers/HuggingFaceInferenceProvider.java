@@ -7,6 +7,7 @@ public class HuggingFaceInferenceProvider extends _OAICompatibleInferenceProvide
 
     public HuggingFaceInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

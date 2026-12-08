@@ -7,6 +7,7 @@ public class DeepSeekInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public DeepSeekInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

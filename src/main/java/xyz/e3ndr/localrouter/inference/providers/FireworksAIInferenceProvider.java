@@ -7,6 +7,7 @@ public class FireworksAIInferenceProvider extends _OAICompatibleInferenceProvide
 
     public FireworksAIInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

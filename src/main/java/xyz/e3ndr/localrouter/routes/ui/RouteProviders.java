@@ -75,7 +75,7 @@ public class RouteProviders implements EndpointProvider {
         JsonObject responseData = new JsonObject();
 
         for (InferenceProvider provider : Providers.providers()) {
-            responseData.put(provider.id(), provider.healthCheck());
+            responseData.put(provider.id(), provider.isHealthy());
         }
 
         return HttpResponse.newFixedLengthResponse(
@@ -121,7 +121,10 @@ public class RouteProviders implements EndpointProvider {
         return HttpResponse.newFixedLengthResponse(StandardHttpStatus.NO_CONTENT, "");
     }
 
-    /** Manual force-unload: join each affected pool, then sleep its local providers under the pool's lock. */
+    /**
+     * Manual force-unload: join each affected pool, then sleep its local providers
+     * under the pool's lock.
+     */
     @HttpEndpoint(path = "/api/providers/sleep", allowedMethods = {
             HttpMethod.POST
     }, postprocessor = CorsPostprocessor.class)
@@ -251,9 +254,10 @@ public class RouteProviders implements EndpointProvider {
             return HttpResponse.newFixedLengthResponse(StandardHttpStatus.BAD_REQUEST, "Invalid provider type: " + body.getString("type"));
         }
 
-        // The unchanged sentinel means "keep the current key". The real key never crosses
-        // the wire, so snipe it from the original provider's serialized config before the
-        // provider is deleted (sentinel with no existing key = no key, never the literal).
+        // The unchanged sentinel means "keep the current key". The real key never
+        // crosses the wire, so snipe it from the original provider's serialized config
+        // before the provider is deleted
+        // (sentinel with no existing key = no key, never the literal).
         if (API_KEY_SENTINEL.equals(body.getString("apiKey"))) {
             String existingKey = existing.serializeConfig().getString("apiKey");
             body.put("apiKey", existingKey != null ? existingKey : "");

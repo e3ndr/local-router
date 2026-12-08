@@ -7,6 +7,7 @@ public class PoolsideInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public PoolsideInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

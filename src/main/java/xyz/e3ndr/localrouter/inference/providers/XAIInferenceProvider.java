@@ -7,6 +7,7 @@ public class XAIInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public XAIInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

@@ -23,6 +23,7 @@ public class ComfyUIInferenceProvider extends _OAICompatibleInferenceProvider {
         super(id, config);
         this.baseUrl = config.getString("url");
         this.resourcePool = config.getString("resourcePool");
+        this.init();
     }
 
     @Override
@@ -53,18 +54,14 @@ public class ComfyUIInferenceProvider extends _OAICompatibleInferenceProvider {
     }
 
     @Override
-    public boolean healthCheck() {
-        try {
-            int statusCode = this.sendRequest(
-                "/system_stats",
-                Function.identity(),
-                BodyHandlers.discarding()
-            ).statusCode();
+    protected boolean checkHealth() throws InterruptedException, IOException {
+        int statusCode = this.sendRequest(
+            "/system_stats",
+            Function.identity(),
+            BodyHandlers.discarding()
+        ).statusCode();
 
-            return statusCode >= 200 && statusCode < 300;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return statusCode >= 200 && statusCode < 300;
     }
 
     @Override
@@ -90,12 +87,14 @@ public class ComfyUIInferenceProvider extends _OAICompatibleInferenceProvider {
         this.sendRequest(
             "/free",
             (r) -> r
-                .POST(BodyPublishers.ofString(
-                    new JsonObject()
-                        .put("unload_models", true)
-                        .put("free_memory", true)
-                        .toString()
-                ))
+                .POST(
+                    BodyPublishers.ofString(
+                        new JsonObject()
+                            .put("unload_models", true)
+                            .put("free_memory", true)
+                            .toString()
+                    )
+                )
                 .header("Content-Type", "application/json"),
             BodyHandlers.discarding()
         );

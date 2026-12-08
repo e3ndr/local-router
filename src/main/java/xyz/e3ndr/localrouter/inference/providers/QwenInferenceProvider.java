@@ -7,6 +7,7 @@ public class QwenInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public QwenInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

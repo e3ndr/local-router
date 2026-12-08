@@ -10,7 +10,6 @@ import java.util.Map;
 
 import co.casterlabs.rakurai.json.Rson;
 import co.casterlabs.rakurai.json.element.JsonObject;
-import co.casterlabs.rakurai.json.serialization.JsonParseException;
 import xyz.e3ndr.localrouter.LR;
 import xyz.e3ndr.localrouter.inference.InferenceProvider;
 import xyz.e3ndr.localrouter.inference.InferenceProviderType;
@@ -29,14 +28,21 @@ public class Providers {
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 String id = rs.getString("id");
-                JsonObject config = Rson.DEFAULT.fromJson(rs.getString("config"), JsonObject.class);
+                try {
+                    JsonObject config = Rson.DEFAULT.fromJson(rs.getString("config"), JsonObject.class);
 
-                InferenceProviderType type = InferenceProviderType.valueOf(config.getString("type"));
-                InferenceProvider provider = type.factory.apply(id, config);
+                    InferenceProviderType type = InferenceProviderType.valueOf(config.getString("type"));
+                    InferenceProvider provider = type.factory.apply(id, config);
 
-                providers.put(id, provider);
+                    providers.put(id, provider);
+                } catch (Exception e) {
+                    // A corrupt row must not sink the rest of the fleet. A failed
+                    // constructor leaves nothing running (init() runs last), so
+                    // nothing needs closing here.
+                    e.printStackTrace();
+                }
             }
-        } catch (SQLException | JsonParseException e) {
+        } catch (SQLException e) {
             e.printStackTrace();
         }
     }
@@ -54,20 +60,30 @@ public class Providers {
             throw new IllegalArgumentException("Provider with ID already exists: " + id);
         }
 
+        // Every constructor ends with init(), which creates the client and starts the
+        // health check thread, so a failed construction leaves nothing to clean up.
         InferenceProvider provider = type.factory.apply(id, config);
 
-        providers.put(id, provider);
+        try {
+            providers.put(id, provider);
 
-        // Sanitize & normalize the config before saving it to the database.
-        config = provider.serializeConfig();
-        config.put("type", type.name());
+            // Sanitize & normalize the config before saving it to the database.
+            config = provider.serializeConfig();
+            config.put("type", type.name());
 
-        try (PreparedStatement ps = LR.database.prepareStatement("INSERT INTO providers (id, config) VALUES (?, ?);")) {
-            ps.setString(1, id);
-            ps.setString(2, config.toString());
-            ps.execute();
-        } catch (SQLException e) {
+            try (PreparedStatement ps = LR.database.prepareStatement("INSERT INTO providers (id, config) VALUES (?, ?);")) {
+                ps.setString(1, id);
+                ps.setString(2, config.toString());
+                ps.execute();
+            }
+        } catch (RuntimeException | SQLException e) {
+            // A provider that cannot be persisted must not stay live - close it so its
+            // health check thread and HTTP client go with it.
             e.printStackTrace();
+            providers.remove(id);
+            try {
+                provider.close();
+            } catch (Exception ignored) {}
         }
 
     }

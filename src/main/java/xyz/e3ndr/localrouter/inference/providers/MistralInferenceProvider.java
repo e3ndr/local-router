@@ -7,6 +7,7 @@ public class MistralInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public MistralInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

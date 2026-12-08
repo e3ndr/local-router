@@ -7,6 +7,7 @@ public class NovitaInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public NovitaInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

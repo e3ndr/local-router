@@ -9,6 +9,7 @@ public class GenericInferenceProvider extends _OAICompatibleInferenceProvider {
     public GenericInferenceProvider(String id, JsonObject config) {
         super(id, config);
         this.baseUrl = config.getString("url");
+        this.init();
     }
 
     @Override

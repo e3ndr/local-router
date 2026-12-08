@@ -21,8 +21,8 @@ public interface InferenceProvider extends Closeable {
     }
 
     /**
-     * The maximum number of in-flight requests this provider may satisfy at
-     * the same time. Defaults to 1 (fully serialized).
+     * The maximum number of in-flight requests this provider may satisfy at the
+     * same time. Defaults to 1 (fully serialized).
      */
     default int concurrency() {
         return 1;
@@ -30,8 +30,8 @@ public interface InferenceProvider extends Closeable {
 
     /**
      * When true, in-flight requests on this provider must all target the same
-     * model; a request for a different model waits in the queue until the
-     * others complete. Defaults to false.
+     * model; a request for a different model waits in the queue until the others
+     * complete. Defaults to false.
      */
     default boolean concurrencyMatchesModel() {
         return false;
@@ -41,7 +41,7 @@ public interface InferenceProvider extends Closeable {
 
     public JsonObject serializeConfig();
 
-    public boolean healthCheck();
+    public boolean isHealthy();
 
     public void sleep() throws IOException, InterruptedException;
 

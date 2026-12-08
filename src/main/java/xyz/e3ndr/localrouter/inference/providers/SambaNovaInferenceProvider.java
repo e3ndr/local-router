@@ -7,6 +7,7 @@ public class SambaNovaInferenceProvider extends _OAICompatibleInferenceProvider 
 
     public SambaNovaInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

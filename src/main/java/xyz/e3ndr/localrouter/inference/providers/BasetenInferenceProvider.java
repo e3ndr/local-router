@@ -7,6 +7,7 @@ public class BasetenInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public BasetenInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

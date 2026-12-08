@@ -7,6 +7,7 @@ public class GroqInferenceProvider extends _OAICompatibleInferenceProvider {
 
     public GroqInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

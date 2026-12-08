@@ -7,6 +7,7 @@ public class OpenRouterInferenceProvider extends _OAICompatibleInferenceProvider
 
     public OpenRouterInferenceProvider(String id, JsonObject config) {
         super(id, config);
+        this.init();
     }
 
     @Override

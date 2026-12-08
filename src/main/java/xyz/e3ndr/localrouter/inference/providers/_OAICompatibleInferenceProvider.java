@@ -14,6 +14,7 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 import org.jetbrains.annotations.Nullable;
@@ -24,17 +25,45 @@ import xyz.e3ndr.localrouter.inference.Model;
 import xyz.e3ndr.localrouter.util.RsonBodyHandler;
 
 abstract class _OAICompatibleInferenceProvider implements InferenceProvider {
-    private final HttpClient client = HttpClient.newBuilder()
-        .version(Version.HTTP_1_1)
-        .connectTimeout(Duration.ofSeconds(10))
-        .build();
+    private HttpClient client;
 
     private final String id;
     private final @Nullable String apiKey;
 
+    private volatile boolean healthy = false;
+
+    private Thread healthCheckThread;
+
     public _OAICompatibleInferenceProvider(String id, JsonObject config) {
         this.id = id;
         this.apiKey = config.getString("apiKey");
+    }
+
+    /**
+     * Creates the HTTP client and starts the health check thread. Subclasses must
+     * call this as the very last statement of their constructor, so that a failed
+     * construction leaves nothing running.
+     */
+    protected final void init() {
+        this.client = HttpClient.newBuilder()
+            .version(Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+
+        this.healthCheckThread = Thread.ofVirtual()
+            .name("Health Check Thread", 0)
+            .start(() -> {
+                try {
+                    while (true) {
+                        try {
+                            this.healthy = this.checkHealth();
+                        } catch (IOException ignored) {
+                            this.healthy = false;
+                        }
+                        TimeUnit.SECONDS.sleep(30);
+                    }
+                } catch (InterruptedException ignored) {} // close signal.
+            });
     }
 
     protected abstract String baseUrl();
@@ -58,20 +87,20 @@ abstract class _OAICompatibleInferenceProvider implements InferenceProvider {
     }
 
     @Override
-    public boolean healthCheck() {
-        try {
-            int statusCode = this.sendRequest(
-                "/",
-                Function.identity(),
-                BodyHandlers.discarding()
-            ).statusCode();
+    public boolean isHealthy() {
+        return this.healthy;
+    }
 
-            // This is really an "is this available" check...
-            // But we want to return false for 5xx errors.
-            return statusCode >= 200 && statusCode < 500;
-        } catch (Throwable ignored) {
-            return false;
-        }
+    protected boolean checkHealth() throws InterruptedException, IOException {
+        int statusCode = this.sendRequest(
+            "/",
+            Function.identity(),
+            BodyHandlers.discarding()
+        ).statusCode();
+
+        // This is really an "is this available" check...
+        // But we want to return false for 5xx errors.
+        return statusCode >= 200 && statusCode < 500;
     }
 
     @Override
@@ -154,7 +183,12 @@ abstract class _OAICompatibleInferenceProvider implements InferenceProvider {
 
     @Override
     public void close() {
-        this.client.close();
+        if (this.healthCheckThread != null) {
+            this.healthCheckThread.interrupt();
+        }
+        if (this.client != null) {
+            this.client.close();
+        }
     }
 
 }

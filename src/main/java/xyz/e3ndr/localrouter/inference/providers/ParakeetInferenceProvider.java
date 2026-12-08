@@ -18,6 +18,7 @@ public class ParakeetInferenceProvider extends _OAICompatibleInferenceProvider {
         this.baseUrl = config.getString("url");
         this.resourcePool = config.getString("resourcePool");
         this.concurrency = config.containsKey("concurrency") ? config.getNumber("concurrency").intValue() : 1;
+        this.init();
     }
 
     @Override
@@ -59,18 +60,14 @@ public class ParakeetInferenceProvider extends _OAICompatibleInferenceProvider {
     }
 
     @Override
-    public boolean healthCheck() {
-        try {
-            int statusCode = this.sendRequest(
-                "/v1/models",
-                Function.identity(),
-                BodyHandlers.discarding()
-            ).statusCode();
+    protected boolean checkHealth() throws InterruptedException, IOException {
+        int statusCode = this.sendRequest(
+            "/v1/models",
+            Function.identity(),
+            BodyHandlers.discarding()
+        ).statusCode();
 
-            return statusCode >= 200 && statusCode < 300;
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return statusCode >= 200 && statusCode < 300;
     }
 
     @Override

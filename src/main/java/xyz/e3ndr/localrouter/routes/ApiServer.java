@@ -17,8 +17,12 @@ public class ApiServer {
     public static void start() throws UnrecoverableKeyException, KeyStoreException, NoSuchAlgorithmException, CertificateException, IOException {
         ApiFramework framework = new ApiFramework();
         framework.register(new RouteHome());
-        framework.register(new RouteV1());
         framework.register(new RouteProviderProxy());
+
+        framework.register(new RouteV1ChatCompletions());
+        framework.register(new RouteV1Completions());
+        framework.register(new RouteV1Embeddings());
+        framework.register(new RouteV1Models());
 
         HttpServer server = new HttpServerBuilder()
             .withPort(8080)

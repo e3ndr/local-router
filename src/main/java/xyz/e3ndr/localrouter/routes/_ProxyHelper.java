@@ -3,20 +3,12 @@ package xyz.e3ndr.localrouter.routes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.sql.SQLException;
-import java.util.HashMap;
-import java.util.Map;
 
 import co.casterlabs.commons.io.streams.StreamUtil;
 import co.casterlabs.rakurai.json.Rson;
-import co.casterlabs.rakurai.json.element.JsonArray;
 import co.casterlabs.rakurai.json.element.JsonObject;
-import co.casterlabs.rhs.HttpMethod;
 import co.casterlabs.rhs.HttpStatus;
 import co.casterlabs.rhs.HttpStatus.StandardHttpStatus;
-import co.casterlabs.rhs.protocol.api.endpoints.EndpointData;
-import co.casterlabs.rhs.protocol.api.endpoints.EndpointProvider;
-import co.casterlabs.rhs.protocol.api.endpoints.HttpEndpoint;
 import co.casterlabs.rhs.protocol.http.HttpResponse;
 import co.casterlabs.rhs.protocol.http.HttpResponse.ResponseContent;
 import co.casterlabs.rhs.protocol.http.HttpSession;
@@ -25,86 +17,16 @@ import xyz.e3ndr.localrouter.InFlight.InFlightStatus;
 import xyz.e3ndr.localrouter.Pools;
 import xyz.e3ndr.localrouter.db.Models;
 import xyz.e3ndr.localrouter.db.Models.InferenceModelPair;
-import xyz.e3ndr.localrouter.db.Models.ModelAlias;
-import xyz.e3ndr.localrouter.db.Providers;
-import xyz.e3ndr.localrouter.inference.InferenceProvider;
-import xyz.e3ndr.localrouter.inference.Model;
-import xyz.e3ndr.localrouter.util.AuthPreprocessor;
-import xyz.e3ndr.localrouter.util.CorsPostprocessor;
 
-public class RouteV1 implements EndpointProvider {
+public class _ProxyHelper {
 
-    @HttpEndpoint(path = "/v1/models", allowedMethods = {
-            HttpMethod.GET
-    }, preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onGetModels(HttpSession session, EndpointData<Void> data) {
-        JsonArray responseData = new JsonArray();
-
-        Map<String, Model> modelMap = new HashMap<>();
-
-        for (InferenceProvider provider : Providers.providers()) {
-            try {
-                for (Model model : provider.models()) {
-                    responseData.add(model.asPrefixed(provider.id()));
-                    modelMap.put(provider.id() + "." + model.id(), model);
-                }
-            } catch (Throwable t) {
-                t.printStackTrace();
-//                return HttpResponse.newFixedLengthResponse(StandardHttpStatus.INTERNAL_ERROR, "An error occurred whilst fetching models from: " + provider.id() + "\n\n" + t.getMessage());
-            }
-        }
-
-        try {
-            for (ModelAlias alias : Models.aliases()) {
-                Model model = modelMap.get(alias.actual());
-                if (model != null) {
-                    responseData.add(
-                        model
-                            .asPrefixed("")
-                            .put("id", alias.alias())
-                    );
-                }
-            }
-        } catch (SQLException e) {
-            return HttpResponse.newFixedLengthResponse(StandardHttpStatus.INTERNAL_ERROR, "Error listing Model aliases: " + e.getMessage());
-        }
-
-        return HttpResponse.newFixedLengthResponse(
-            StandardHttpStatus.OK, new JsonObject()
-                .put("object", "list")
-                .put("data", responseData)
-                .toString(true)
-        ).mime("application/json; charset=utf-8");
-    }
-
-    @HttpEndpoint(path = "/v1/chat/completions", allowedMethods = {
-            HttpMethod.POST
-    }, preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onChatCompletions(HttpSession session, EndpointData<Void> data) {
-        return doRequest(session, RequestType.CHAT_COMPLETIONS);
-    }
-
-    @HttpEndpoint(path = "/v1/completions", allowedMethods = {
-            HttpMethod.POST
-    }, preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onCompletions(HttpSession session, EndpointData<Void> data) {
-        return doRequest(session, RequestType.COMPLETIONS);
-    }
-
-    @HttpEndpoint(path = "/v1/embeddings", allowedMethods = {
-            HttpMethod.POST
-    }, preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onEmbeddings(HttpSession session, EndpointData<Void> data) {
-        return doRequest(session, RequestType.EMBEDDINGS);
-    }
-
-    private static enum RequestType {
+    static enum RequestType {
         CHAT_COMPLETIONS,
         COMPLETIONS,
         EMBEDDINGS
     }
 
-    private static HttpResponse doRequest(HttpSession session, RequestType type) {
+    static HttpResponse doRequest(HttpSession session, RequestType type) {
         JsonObject body;
         try {
             body = Rson.DEFAULT.fromJson(session.body().string(), JsonObject.class);

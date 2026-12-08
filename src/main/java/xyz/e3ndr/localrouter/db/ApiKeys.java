@@ -23,14 +23,17 @@ public class ApiKeys {
         } catch (SQLException e) {}
     }
 
-    public static boolean isValid(String key) {
-        try (PreparedStatement ps = LR.database.prepareStatement("SELECT * FROM api_keys WHERE key = ?;")) {
+    /**
+     * The ID of the given key, or null when it is not a stored key.
+     */
+    public static String idFor(String key) {
+        try (PreparedStatement ps = LR.database.prepareStatement("SELECT id FROM api_keys WHERE key = ?;")) {
             ps.setString(1, key);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+                return rs.next() ? rs.getString("id") : null;
             }
         } catch (SQLException e) {
-            return false;
+            return null;
         }
     }
 
@@ -59,6 +62,12 @@ public class ApiKeys {
 
     public static void delete(String id) throws SQLException {
         try (PreparedStatement ps = LR.database.prepareStatement("DELETE FROM api_keys WHERE id = ?;")) {
+            ps.setString(1, id);
+            ps.execute();
+        }
+
+        // A revoked key takes its telemetry with it.
+        try (PreparedStatement ps = LR.database.prepareStatement("DELETE FROM provider_metrics WHERE key_id = ?;")) {
             ps.setString(1, id);
             ps.execute();
         }

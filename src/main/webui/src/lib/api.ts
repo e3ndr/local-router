@@ -67,6 +67,84 @@ export declare interface InFlightInference {
 	providerId: string;
 	modelId: string;
 	status: InFlightInferenceStatus;
+	streaming?: boolean;
+	streamStartedAt?: number;
+	tokensReceived?: number;
+	tokensPerSecond?: number;
+}
+
+export function formatBytes(n: number): string {
+	if (n < 1024) {
+		return n + ' B';
+	}
+	if (n < 1024 * 1024) {
+		return (n / 1024).toFixed(1) + ' KB';
+	}
+	return (n / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+// Cumulative telemetry for one provider + model + API key since the last reset.
+// Request times, latencies and byte totals are sums - averages are derived from
+// the sample counts.
+export declare interface ProviderMetrics {
+	requests: number;
+	requests_failed: number;
+	stream_requests: number;
+	prompt_tokens: number;
+	completion_tokens: number;
+	total_tokens: number;
+	cached_tokens: number;
+	audio_prompt_tokens: number;
+	audio_completion_tokens: number;
+	reasoning_tokens: number;
+	accepted_prediction_tokens: number;
+	rejected_prediction_tokens: number;
+	request_time_ms: number;
+	queue_wait_ms: number;
+	ttft_ms: number;
+	ttfb_ms: number;
+	ttft_samples: number;
+	ttfb_samples: number;
+	bytes_sent: number;
+	bytes_recv: number;
+	last_used: number;
+}
+
+// One provider + API key's metrics: its "_total" row plus one row per model.
+export declare interface ProviderMetricsByModel {
+	_total: ProviderMetrics;
+	[model: string]: ProviderMetrics;
+}
+
+// One provider's metrics: one entry per API key, plus a synthetic "_total" key
+// aggregating across all of them.
+export declare interface ProviderMetricsByKey {
+	[keyId: string]: ProviderMetricsByModel;
+}
+
+export async function getProviderMetrics(): Promise<Record<string, ProviderMetricsByKey>> {
+	const response = await fetch(`${ENDPOINT}/api/providers/metrics`);
+	if (!response.ok) {
+		throw await response.text();
+	}
+	return await response.json();
+}
+
+export async function getApiKeyMetrics(): Promise<Record<string, ProviderMetrics>> {
+	const response = await fetch(`${ENDPOINT}/api/keys/metrics`);
+	if (!response.ok) {
+		throw await response.text();
+	}
+	return await response.json();
+}
+
+export async function resetProviderMetrics(): Promise<void> {
+	const response = await fetch(`${ENDPOINT}/api/providers/metrics/reset`, {
+		method: 'POST'
+	});
+	if (!response.ok) {
+		throw await response.text();
+	}
 }
 
 export async function listProviders(): Promise<InferenceProvider[]> {

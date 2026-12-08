@@ -20,6 +20,7 @@ import co.casterlabs.rhs.protocol.http.HttpResponse;
 import co.casterlabs.rhs.protocol.http.HttpSession;
 import xyz.e3ndr.localrouter.InFlight;
 import xyz.e3ndr.localrouter.Pools;
+import xyz.e3ndr.localrouter.db.Metrics;
 import xyz.e3ndr.localrouter.db.Providers;
 import xyz.e3ndr.localrouter.inference.InferenceProvider;
 import xyz.e3ndr.localrouter.inference.InferenceProviderType;
@@ -101,6 +102,65 @@ public class RouteProviders implements EndpointProvider {
         String id = data.uriParameters().get("id");
 
         InFlight.cancel(id);
+
+        return HttpResponse.newFixedLengthResponse(StandardHttpStatus.NO_CONTENT, "");
+    }
+
+    /**
+     * Cumulative telemetry since the last reset. Each provider maps its API keys
+     * (plus a synthetic "_total" key summing across all of them) to per-model
+     * counters, with a "_total" row at each level. Providers with no recorded
+     * requests are omitted.
+     */
+    @HttpEndpoint(path = "/api/providers/metrics", allowedMethods = {
+            HttpMethod.GET
+    }, postprocessor = CorsPostprocessor.class)
+    public HttpResponse onGetMetrics(HttpSession session, EndpointData<Void> data) {
+        JsonObject responseData = new JsonObject();
+
+        for (InferenceProvider provider : Providers.providers()) {
+            Map<String, Map<String, JsonObject>> byKey = Metrics.byKeyAndModel(provider.id());
+            if (byKey.isEmpty()) {
+                continue;
+            }
+
+            // The synthetic "_total" key: the provider's aggregate across all
+            // keys (its model rows are summed across keys).
+            Map<String, JsonObject> byModelAcrossKeys = new LinkedHashMap<>();
+            for (Map<String, JsonObject> models : byKey.values()) {
+                for (Map.Entry<String, JsonObject> modelEntry : models.entrySet()) {
+                    byModelAcrossKeys.merge(modelEntry.getKey(), modelEntry.getValue(), Metrics::sum);
+                }
+            }
+
+            JsonObject providerNode = new JsonObject();
+            providerNode.put("_total", modelNode(byModelAcrossKeys));
+            for (Map.Entry<String, Map<String, JsonObject>> keyEntry : byKey.entrySet()) {
+                providerNode.put(keyEntry.getKey(), modelNode(keyEntry.getValue()));
+            }
+            responseData.put(provider.id(), providerNode);
+        }
+
+        return HttpResponse.newFixedLengthResponse(
+            StandardHttpStatus.OK,
+            responseData.toString(true)
+        ).mime("application/json; charset=utf-8");
+    }
+
+    private static JsonObject modelNode(Map<String, JsonObject> byModel) {
+        JsonObject node = new JsonObject();
+        node.put("_total", Metrics.totalize(byModel));
+        for (Map.Entry<String, JsonObject> entry : byModel.entrySet()) {
+            node.put(entry.getKey(), entry.getValue());
+        }
+        return node;
+    }
+
+    @HttpEndpoint(path = "/api/providers/metrics/reset", allowedMethods = {
+            HttpMethod.POST
+    }, postprocessor = CorsPostprocessor.class)
+    public HttpResponse onResetMetrics(HttpSession session, EndpointData<Void> data) {
+        Metrics.reset();
 
         return HttpResponse.newFixedLengthResponse(StandardHttpStatus.NO_CONTENT, "");
     }
@@ -263,9 +323,10 @@ public class RouteProviders implements EndpointProvider {
             body.put("apiKey", existingKey != null ? existingKey : "");
         }
 
-        // Editing a provider = remove the existing reference + insert the updated one.
+        // Editing a provider = remove the existing reference + insert the updated
+        // one (clearMetrics = false so its telemetry survives the edit).
         // Providers.create() re-sanitizes the config via provider.serializeConfig().
-        Providers.remove(providerId);
+        Providers.remove(providerId, false);
         Providers.create(type, providerId, body);
 
         return HttpResponse.newFixedLengthResponse(StandardHttpStatus.NO_CONTENT, "");
@@ -277,7 +338,7 @@ public class RouteProviders implements EndpointProvider {
     public HttpResponse onDelete(HttpSession session, EndpointData<Void> data) {
         String providerId = data.uriParameters().get("id");
 
-        Providers.remove(providerId);
+        Providers.remove(providerId, true);
 
         return HttpResponse.newFixedLengthResponse(StandardHttpStatus.NO_CONTENT, "");
     }

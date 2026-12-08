@@ -27,11 +27,7 @@
 		'KOKORO_FASTAPI',
 		'PARAKEET'
 	];
-	const MATCHES_MODEL_TYPES: InferenceProviderType[] = [
-		'OLLAMA',
-		'VLLM',
-		'VLLM_OMNI'
-	];
+	const MATCHES_MODEL_TYPES: InferenceProviderType[] = ['OLLAMA', 'VLLM', 'VLLM_OMNI'];
 	const REQUIRES_URL: InferenceProviderType[] = [
 		'OLLAMA',
 		'VLLM',
@@ -209,8 +205,6 @@
 		{/if}
 
 		<div class="flex items-center justify-between gap-2">
-			<p class="flex-1 text-xs text-sand-11">The ID is fixed - model aliases reference it.</p>
-
 			<div class="flex space-x-2">
 				<button
 					type="button"

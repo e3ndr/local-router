@@ -23,13 +23,14 @@ import xyz.e3ndr.localrouter.InFlight.InFlightStatus;
 import xyz.e3ndr.localrouter.Pools;
 import xyz.e3ndr.localrouter.db.Providers;
 import xyz.e3ndr.localrouter.inference.InferenceProvider;
+import xyz.e3ndr.localrouter.metrics.RequestMetrics;
 import xyz.e3ndr.localrouter.util.AuthPreprocessor;
 import xyz.e3ndr.localrouter.util.CorsPostprocessor;
 
 public class RouteProviderProxy implements EndpointProvider {
 
     @HttpEndpoint(path = "/proxy/:providerId/.*", preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onOllamaProxy(HttpSession session, EndpointData<Void> data) {
+    public HttpResponse onOllamaProxy(HttpSession session, EndpointData<String> data) {
         String providerId = data.uriParameters().get("providerId");
         InferenceProvider provider = Providers.get(providerId);
 
@@ -46,6 +47,8 @@ public class RouteProviderProxy implements EndpointProvider {
 
         final _RequestCleanup cleanup = new _RequestCleanup(Thread.currentThread());
         String model = null;
+        boolean isStream = false;
+        long queuedAt = System.currentTimeMillis();
 
         try {
             if (isInferenceEndpoint) {
@@ -53,6 +56,7 @@ public class RouteProviderProxy implements EndpointProvider {
                     JsonObject body = Rson.DEFAULT.fromJson(session.body().string(), JsonObject.class);
 
                     model = body.getString("model");
+                    isStream = body.containsKey("stream") && body.getBoolean("stream");
                     cleanup.inFlight = InFlight.register(providerId, model, cleanup::interrupt);
                 } catch (IOException ignored) {}
             }
@@ -67,6 +71,14 @@ public class RouteProviderProxy implements EndpointProvider {
 
             if (cleanup.inFlight != null) {
                 cleanup.inFlight.status = InFlightStatus.RUNNING;
+
+                // Telemetry starts here, as in /inference/v1 - the pool queue
+                // wait is tracked separately and excluded from the request time.
+                long bytesSent = 0L;
+                try {
+                    bytesSent = session.body().present() ? session.body().bytes().length : 0L;
+                } catch (IOException ignored) {}
+                cleanup.metrics = new RequestMetrics(providerId, model, data.attachment(), queuedAt, System.currentTimeMillis(), bytesSent);
             }
 
             java.net.http.HttpResponse<InputStream> result;
@@ -85,12 +97,24 @@ public class RouteProviderProxy implements EndpointProvider {
                     return r;
                 });
             } catch (IOException e) {
+                if (cleanup.metrics != null) {
+                    cleanup.metrics.failed = true;
+                }
                 cleanup.close();
                 e.printStackTrace();
                 return HttpResponse.newFixedLengthResponse(StandardHttpStatus.INTERNAL_ERROR, "An error occurred whilst proxying request:\n\n" + e.getMessage());
             }
 
-            cleanup.streamToClose = result.body();
+            if (cleanup.metrics != null) {
+                String contentType = result.headers().firstValue("Content-Type").orElse("");
+                cleanup.metrics.streamed = contentType.contains("text/event-stream") || isStream;
+                cleanup.metrics.failed = result.statusCode() >= 400;
+                cleanup.inFlight.streaming = cleanup.metrics.streamed;
+
+                cleanup.meter(result.body());
+            } else {
+                cleanup.streamToClose = result.body();
+            }
             if (cleanup.isInterrupted.get()) {
                 throw new InterruptedException();
             }
@@ -104,7 +128,8 @@ public class RouteProviderProxy implements EndpointProvider {
 
                     @Override
                     public void write(int recommendedBufferSize, OutputStream out) throws IOException {
-                        StreamUtil.streamTransfer(result.body(), out, recommendedBufferSize);
+                        StreamUtil.streamTransfer(cleanup.streamToClose, out, recommendedBufferSize);
+                        cleanup.finishMetrics();
                     }
 
                     @Override

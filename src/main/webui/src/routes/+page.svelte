@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Model, ApiKey, ModelAlias, InferenceProvider, InFlightInference } from '$lib/api';
+	import type { Model, ApiKey, ModelAlias, InferenceProvider, InFlightInference, ProviderMetrics } from '$lib/api';
 	import * as API from '$lib/api';
 	import ApiKeyCard from '$lib/layout/ApiKeyCard.svelte';
 	import ApiKeyCreateCard from '$lib/layout/ApiKeyCreateCard.svelte';
@@ -10,6 +10,7 @@
 	import LoadingSpinner from '$lib/layout/LoadingSpinner.svelte';
 	import ModelAliasCard from '$lib/layout/ModelAliasCard.svelte';
 	import ModelAliasCreateCard from '$lib/layout/ModelAliasCreateCard.svelte';
+	import ProviderMetricsModal from '$lib/layout/ProviderMetricsModal.svelte';
 	import { onMount } from 'svelte';
 
 	let apiKeyRerender = $state(0);
@@ -17,10 +18,15 @@
 	let providerRerender = $state(0);
 
 	let apiKeys: ApiKey[] = $state([]);
+	let apiMetrics: Record<string, ProviderMetrics> = $state({});
 	let modelAliases: ModelAlias[] = $state([]);
 	let models: Model[] = $state([]);
 	let providers: InferenceProvider[] = $state([]);
 	let editingProvider: InferenceProvider | null = $state(null);
+	let metricsProvider: InferenceProvider | null = $state(null);
+	let keyDescriptions: Record<string, string> = $derived(
+		Object.fromEntries(apiKeys.map((k) => [k.id, k.description]))
+	);
 
 	let providerHealth: Record<string, boolean> = $state({});
 	let providersById: Record<string, InferenceProvider> = $state({});
@@ -39,6 +45,10 @@
 
 		API.listApiKeys().then((fetchedKeys) => {
 			apiKeys = fetchedKeys;
+		});
+
+		API.getApiKeyMetrics().then((fetchedMetrics) => {
+			apiMetrics = fetchedMetrics;
 		});
 	});
 
@@ -113,7 +123,7 @@ async function sleepPool(pool?: string) {
 			<ul class="flex flex-col gap-2">
 				{#each apiKeys as key}
 					<li>
-						<ApiKeyCard {key} onUpdate={() => apiKeyRerender++} />
+						<ApiKeyCard {key} metrics={apiMetrics[key.id]} onUpdate={() => apiKeyRerender++} />
 					</li>
 				{/each}
 			</ul>
@@ -181,6 +191,7 @@ async function sleepPool(pool?: string) {
 							healthy={providerHealth[provider.id] ?? false}
 							onUpdate={() => providerRerender++}
 							onEdit={() => (editingProvider = provider)}
+							onMetrics={() => (metricsProvider = provider)}
 						/>
 					</li>
 				{/each}
@@ -199,6 +210,14 @@ async function sleepPool(pool?: string) {
 					editingProvider = null;
 					providerRerender++;
 				}}
+			/>
+		{/if}
+
+		{#if metricsProvider}
+			<ProviderMetricsModal
+				provider={metricsProvider}
+				{keyDescriptions}
+				onClose={() => (metricsProvider = null)}
 			/>
 		{/if}
 	</div>
@@ -275,6 +294,11 @@ async function sleepPool(pool?: string) {
 						<span>{flight.providerId}</span>
 						<span class="text-sand-11">&bull;</span>
 						<span class="text-sand-11">{flight.modelId}</span>
+						{#if flight.streaming && (flight.tokensPerSecond ?? 0) > 0}
+							<span class="font-mono text-xs text-sand-11"
+								>{(flight.tokensPerSecond ?? 0).toFixed(1)} tok/s</span
+							>
+						{/if}
 					</li>
 				{/each}
 			</ul>

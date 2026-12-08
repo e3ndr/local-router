@@ -44,6 +44,18 @@ public class InFlight {
 
         public volatile InFlightStatus status = InFlightStatus.WAITING;
 
+        /** Whether the response is an SSE stream. */
+        public volatile boolean streaming;
+
+        /** When the response stream started being consumed, 0 if it hasn't. */
+        public volatile long streamStartedAt;
+
+        /** Data frames received so far (approximately one per token for OpenAI-style streams). */
+        public volatile long tokensReceived;
+
+        /** Estimated throughput in tokens/s, refreshed as frames arrive. */
+        public volatile double tokensPerSecond;
+
         private final @JsonExclude Runnable cancel;
 
         public void cancel() {

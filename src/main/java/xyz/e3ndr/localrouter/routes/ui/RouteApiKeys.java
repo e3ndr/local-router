@@ -14,6 +14,7 @@ import co.casterlabs.rhs.protocol.http.HttpResponse;
 import co.casterlabs.rhs.protocol.http.HttpSession;
 import xyz.e3ndr.localrouter.db.ApiKeys;
 import xyz.e3ndr.localrouter.db.ApiKeys.ApiKey;
+import xyz.e3ndr.localrouter.db.Metrics;
 import xyz.e3ndr.localrouter.util.CorsPostprocessor;
 
 public class RouteApiKeys implements EndpointProvider {
@@ -31,6 +32,23 @@ public class RouteApiKeys implements EndpointProvider {
         } catch (SQLException e) {
             return HttpResponse.newFixedLengthResponse(StandardHttpStatus.INTERNAL_ERROR, "Error listing API keys: " + e.getMessage());
         }
+    }
+
+    /**
+     * Cumulative telemetry per API key since the last reset, summed across all
+     * providers and models. Keys with no recorded requests are omitted.
+     */
+    @HttpEndpoint(path = "/api/keys/metrics", allowedMethods = {
+            HttpMethod.GET
+    }, postprocessor = CorsPostprocessor.class)
+    public HttpResponse onGetMetrics(HttpSession session, EndpointData<Void> data) {
+        JsonObject responseData = new JsonObject();
+        Metrics.byKey().forEach(responseData::put);
+
+        return HttpResponse.newFixedLengthResponse(
+            StandardHttpStatus.OK,
+            responseData.toString(true)
+        ).mime("application/json; charset=utf-8");
     }
 
     @HttpEndpoint(path = "/api/keys", allowedMethods = {

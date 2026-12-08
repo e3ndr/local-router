@@ -3,12 +3,14 @@ package xyz.e3ndr.localrouter.routes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 import co.casterlabs.commons.io.streams.StreamUtil;
 import co.casterlabs.rakurai.json.Rson;
 import co.casterlabs.rakurai.json.element.JsonObject;
 import co.casterlabs.rhs.HttpStatus;
 import co.casterlabs.rhs.HttpStatus.StandardHttpStatus;
+import co.casterlabs.rhs.protocol.api.endpoints.EndpointData;
 import co.casterlabs.rhs.protocol.http.HttpResponse;
 import co.casterlabs.rhs.protocol.http.HttpResponse.ResponseContent;
 import co.casterlabs.rhs.protocol.http.HttpSession;
@@ -17,6 +19,7 @@ import xyz.e3ndr.localrouter.InFlight.InFlightStatus;
 import xyz.e3ndr.localrouter.Pools;
 import xyz.e3ndr.localrouter.db.Models;
 import xyz.e3ndr.localrouter.db.Models.InferenceModelPair;
+import xyz.e3ndr.localrouter.metrics.RequestMetrics;
 
 public class _ProxyHelper {
 
@@ -26,7 +29,7 @@ public class _ProxyHelper {
         EMBEDDINGS
     }
 
-    static HttpResponse doRequest(HttpSession session, RequestType type) {
+    static HttpResponse doRequest(HttpSession session, EndpointData<String> data, RequestType type) {
         JsonObject body;
         try {
             body = Rson.DEFAULT.fromJson(session.body().string(), JsonObject.class);
@@ -46,6 +49,7 @@ public class _ProxyHelper {
         // --------
 
         final _RequestCleanup cleanup = new _RequestCleanup(Thread.currentThread());
+        long queuedAt = System.currentTimeMillis();
 
         try {
             cleanup.inFlight = InFlight.register(imp.provider().id(), imp.modelId(), cleanup::interrupt);
@@ -61,6 +65,18 @@ public class _ProxyHelper {
 
             cleanup.inFlight.status = InFlightStatus.RUNNING;
 
+            // Telemetry starts here: the time spent waiting in the pool's queue
+            // is tracked separately (queueWaitMs) and doesn't count towards the
+            // request time.
+            cleanup.metrics = new RequestMetrics(
+                imp.provider().id(),
+                imp.modelId(),
+                data.attachment(),
+                queuedAt,
+                System.currentTimeMillis(),
+                body.toString().getBytes(StandardCharsets.UTF_8).length
+            );
+
             java.net.http.HttpResponse<InputStream> result;
             try {
                 result = switch (type) {
@@ -69,11 +85,17 @@ public class _ProxyHelper {
                     case EMBEDDINGS -> imp.provider().v1Embeddings(body);
                 };
             } catch (IOException e) {
+                cleanup.metrics.failed = true;
                 cleanup.close();
                 return HttpResponse.newFixedLengthResponse(StandardHttpStatus.INTERNAL_ERROR, "An error occurred whilst fetching completions from: " + imp.provider().id() + "\n\n" + e.getMessage());
             }
 
-            cleanup.streamToClose = result.body();
+            String contentType = result.headers().firstValue("Content-Type").orElse("");
+            cleanup.metrics.streamed = contentType.contains("text/event-stream");
+            cleanup.metrics.failed = result.statusCode() >= 400;
+            cleanup.inFlight.streaming = cleanup.metrics.streamed;
+
+            cleanup.meter(result.body());
             if (cleanup.isInterrupted.get()) {
                 throw new InterruptedException();
             }
@@ -87,7 +109,8 @@ public class _ProxyHelper {
 
                     @Override
                     public void write(int recommendedBufferSize, OutputStream out) throws IOException {
-                        StreamUtil.streamTransfer(result.body(), out, recommendedBufferSize);
+                        StreamUtil.streamTransfer(cleanup.streamToClose, out, recommendedBufferSize);
+                        cleanup.finishMetrics();
                     }
 
                     @Override
@@ -97,7 +120,7 @@ public class _ProxyHelper {
                 },
                 HttpStatus.adapt(result.statusCode(), null)
             )
-                .mime(result.headers().firstValue("Content-Type").orElse("application/octet-stream"));
+                .mime(contentType.isEmpty() ? "application/octet-stream" : contentType);
         } catch (InterruptedException e) {
             cleanup.close();
             return HttpResponse.newFixedLengthResponse(StandardHttpStatus.INTERNAL_ERROR, "Request was cancelled.");

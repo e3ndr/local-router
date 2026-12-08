@@ -15,8 +15,8 @@ public class RouteV1Embeddings implements EndpointProvider {
     @HttpEndpoint(path = "/v1/embeddings", allowedMethods = {
             HttpMethod.POST
     }, preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onEmbeddings(HttpSession session, EndpointData<Void> data) {
-        return _ProxyHelper.doRequest(session, RequestType.EMBEDDINGS);
+    public HttpResponse onEmbeddings(HttpSession session, EndpointData<String> data) {
+        return _ProxyHelper.doRequest(session, data, RequestType.EMBEDDINGS);
     }
 
 }

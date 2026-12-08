@@ -15,8 +15,8 @@ public class RouteV1ChatCompletions implements EndpointProvider {
     @HttpEndpoint(path = "/v1/chat/completions", allowedMethods = {
             HttpMethod.POST
     }, preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onChatCompletions(HttpSession session, EndpointData<Void> data) {
-        return _ProxyHelper.doRequest(session, RequestType.CHAT_COMPLETIONS);
+    public HttpResponse onChatCompletions(HttpSession session, EndpointData<String> data) {
+        return _ProxyHelper.doRequest(session, data, RequestType.CHAT_COMPLETIONS);
     }
 
 }

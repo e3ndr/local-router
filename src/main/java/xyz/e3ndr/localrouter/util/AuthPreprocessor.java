@@ -7,10 +7,14 @@ import co.casterlabs.rhs.protocol.http.HttpResponse;
 import co.casterlabs.rhs.protocol.http.HttpSession;
 import xyz.e3ndr.localrouter.db.ApiKeys;
 
-public class AuthPreprocessor implements Preprocessor.Http<Void> {
+/**
+ * The attachment is the authenticated API key's ID, available to the route
+ * handler via {@code data.attachment()}.
+ */
+public class AuthPreprocessor implements Preprocessor.Http<String> {
 
     @Override
-    public void preprocess(HttpSession session, PreprocessorContext<HttpResponse, Void> context) {
+    public void preprocess(HttpSession session, PreprocessorContext<HttpResponse, String> context) {
         HeaderValue authHeader = session.headers().getSingle("Authorization");
 
         if (authHeader == null) {
@@ -29,11 +33,14 @@ public class AuthPreprocessor implements Preprocessor.Http<Void> {
 
         token = token.substring("Bearer ".length());
 
-        if (!ApiKeys.isValid(token)) {
+        String keyId = ApiKeys.idFor(token);
+        if (keyId == null) {
             System.out.printf("[%s] had an invalid auth token.\n", session.remoteNetworkAddress());
             context.respondEarly(HttpResponse.newFixedLengthResponse(StandardHttpStatus.UNAUTHORIZED, "Invalid Authorization header."));
             return;
         }
+
+        context.attachment(keyId);
     }
 
 }

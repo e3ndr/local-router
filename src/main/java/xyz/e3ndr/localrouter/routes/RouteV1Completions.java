@@ -15,8 +15,8 @@ public class RouteV1Completions implements EndpointProvider {
     @HttpEndpoint(path = "/v1/completions", allowedMethods = {
             HttpMethod.POST
     }, preprocessor = AuthPreprocessor.class, postprocessor = CorsPostprocessor.class)
-    public HttpResponse onCompletions(HttpSession session, EndpointData<Void> data) {
-        return _ProxyHelper.doRequest(session, RequestType.COMPLETIONS);
+    public HttpResponse onCompletions(HttpSession session, EndpointData<String> data) {
+        return _ProxyHelper.doRequest(session, data, RequestType.COMPLETIONS);
     }
 
 }

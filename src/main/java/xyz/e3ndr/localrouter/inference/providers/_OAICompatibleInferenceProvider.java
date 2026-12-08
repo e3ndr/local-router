@@ -93,7 +93,7 @@ abstract class _OAICompatibleInferenceProvider implements InferenceProvider {
 
     protected boolean checkHealth() throws InterruptedException, IOException {
         int statusCode = this.sendRequest(
-            "/",
+            "/models",
             Function.identity(),
             BodyHandlers.discarding()
         ).statusCode();

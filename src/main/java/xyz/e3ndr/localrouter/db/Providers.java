@@ -88,7 +88,7 @@ public class Providers {
 
     }
 
-    public static synchronized void remove(String id) {
+    public static synchronized void remove(String id, boolean clearMetrics) {
         InferenceProvider provider = providers.remove(id);
         if (provider == null) {
             throw new IllegalArgumentException("Provider with ID does not exist: " + id);
@@ -105,6 +105,17 @@ public class Providers {
             provider.close();
         } catch (Exception e) {
             e.printStackTrace();
+        }
+
+        // Deleting a provider takes its telemetry with it. The edit path reuses
+        // remove with clearMetrics = false so history survives an edit.
+        if (clearMetrics) {
+            try (PreparedStatement ps = LR.database.prepareStatement("DELETE FROM provider_metrics WHERE provider_id = ?;")) {
+                ps.setString(1, id);
+                ps.execute();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
         }
     }
 
